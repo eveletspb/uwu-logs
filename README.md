@@ -100,9 +100,12 @@ the automatic import and remote export worker.
 ## Automatic import and remote viewing
 
 1. Install [RaidAutoLog](addon/RaidAutoLog) in the client's
-   `Interface/AddOns/` directory alongside DBM-Core. The addon uses DBM boss
-   events to start and stop logging, and records raid save details when
-   available.
+   `Interface/AddOns/` directory alongside DBM-Core. The Docker deployment
+   serves the add-on as `/static/downloads/RaidAutoLog.zip`. In Individual
+   Progression's classic Naxxramas, the add-on records from entering the raid
+   until leaving it so that missed DBM pull callbacks cannot omit bosses.
+   Other raids use DBM boss events to start and stop logging. The add-on also
+   records raid save details when available.
 2. Copy [auto-config.example.json](auto-config.example.json) to
    `auto-config.json` in the RaidLedger data directory. Set `source`,
    `raw_archive`, `timezone`, and `server` for your installation. Relative

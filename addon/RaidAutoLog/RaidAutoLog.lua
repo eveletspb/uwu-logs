@@ -8,23 +8,34 @@ local function InRaid()
     local inside, kind = IsInInstance()
     return inside and kind == "raid"
 end
+local function InClassicNaxxramas()
+    if not InRaid() then return false end
+    -- Individual Progression uses client raid difficulty 3 for map 533.
+    local name, _, difficulty, _, _, _, _, map = GetInstanceInfo()
+    return difficulty == 3 and (map == 533 or name == "Naxxramas" or name == "Наксрамас")
+end
+local function StartRecording(message)
+    if LoggingCombat() then return end
+    LoggingCombat(true)
+    RaidAutoLogDB.owned = true
+    Message(message)
+end
 local function StopRecording()
     if RaidAutoLogDB and RaidAutoLogDB.owned then
         if LoggingCombat() then LoggingCombat(false) end
         RaidAutoLogDB.owned = nil
-        Message("Boss recording stopped.")
+        Message("Automatic recording stopped.")
     end
 end
 local function StartBoss(event, mod)
     if not RaidAutoLogDB or RaidAutoLogDB.enabled == false or not InRaid() then return end
-    if mod and mod.isTrashMod then return end
+    if InClassicNaxxramas() or (mod and mod.isTrashMod) then return end
     activeBosses.recovery = nil
     activeBosses[mod or "boss"] = true
-    if not LoggingCombat() then LoggingCombat(true) end
-    RaidAutoLogDB.owned = true
-    Message("Recording boss encounter.")
+    StartRecording("Recording boss encounter.")
 end
 local function EndBoss(event, mod)
+    if InClassicNaxxramas() then return end
     activeBosses.recovery = nil
     activeBosses[mod or "boss"] = nil
     if not next(activeBosses) then StopRecording() end
@@ -39,11 +50,13 @@ end
 local function RestoreState()
     InstallCallbacks()
     activeBosses = {}
-    if RaidAutoLogDB and RaidAutoLogDB.enabled ~= false and InRaid()
-        and DBM and DBM.IsEncounterInProgress and DBM:IsEncounterInProgress() then
+    if not RaidAutoLogDB or RaidAutoLogDB.enabled == false or not InRaid() then
+        StopRecording()
+    elseif InClassicNaxxramas() then
+        StartRecording("Recording classic Naxxramas.")
+    elseif DBM and DBM.IsEncounterInProgress and DBM:IsEncounterInProgress() then
         activeBosses.recovery = true
-        if not LoggingCombat() then LoggingCombat(true) end
-        RaidAutoLogDB.owned = true
+        StartRecording("Recording boss encounter.")
     else
         StopRecording()
     end
@@ -59,7 +72,7 @@ frame:SetScript("OnEvent", function(self, event, addon)
     else
         RestoreState()
         if event == "PLAYER_LOGIN" and not callbacksInstalled then
-            Message("DBM-Core is required for boss-only recording. Recording is OFF.")
+            Message("DBM-Core is required for automatic recording outside classic Naxxramas.")
         end
     end
 end)
@@ -73,15 +86,15 @@ SlashCmdList.RAIDAUTOLOG = function(command)
     if command == "auto" then
         RaidAutoLogDB.enabled = true
         RestoreState()
-        Message("Automatic boss-only recording enabled (DBM).")
+        Message("Automatic raid recording enabled.")
     elseif command == "off" then
         RaidAutoLogDB.enabled = false
         activeBosses = {}
         StopRecording()
         LoggingCombat(false)
-        Message("Recording disabled. Use /raidlog auto to enable boss-only mode.")
+        Message("Recording disabled. Use /raidlog auto to enable automatic recording.")
     else
-        Message("Boss-only: " .. (RaidAutoLogDB.enabled == false and "OFF" or "ON")
+        Message("Automatic: " .. (RaidAutoLogDB.enabled == false and "OFF" or "ON")
             .. "; DBM: " .. (callbacksInstalled and "OK" or "MISSING")
             .. "; recording: " .. (LoggingCombat() and "ON" or "OFF"))
     end
